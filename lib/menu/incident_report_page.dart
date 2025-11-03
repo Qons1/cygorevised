@@ -16,6 +16,7 @@ class IncidentReportPage extends StatefulWidget {
 
 class _IncidentReportPageState extends State<IncidentReportPage> {
   final TextEditingController descriptionController = TextEditingController();
+  final TextEditingController _otherTitleController = TextEditingController();
   final ImagePicker _picker = ImagePicker();
   File? _image;
   bool _submitting = false;
@@ -69,6 +70,13 @@ class _IncidentReportPageState extends State<IncidentReportPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select a category')));
       return;
     }
+    if (_selectedCategory == 'Others'){
+      final t = _otherTitleController.text.trim();
+      if (t.isEmpty){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter an incident title')));
+        return;
+      }
+    }
     setState(() => _submitting = true);
     try {
       final url = await _uploadToCloudinary(_image!);
@@ -78,15 +86,23 @@ class _IncidentReportPageState extends State<IncidentReportPage> {
       }
       final uid = FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
       final ref = FirebaseDatabase.instance.ref('incidents').push();
-      final cat = _categories.firstWhere((m)=> m['title']==_selectedCategory, orElse: ()=> const {'title':'Other','priority':'low'});
-      final pr = (cat['priority'] ?? 'low');
+      String catTitle;
+      String pr;
+      if (_selectedCategory == 'Others'){
+        catTitle = _otherTitleController.text.trim();
+        pr = 'medium';
+      } else {
+        final cat = _categories.firstWhere((m)=> m['title']==_selectedCategory, orElse: ()=> const {'title':'Other','priority':'low'});
+        catTitle = (cat['title'] ?? 'Other');
+        pr = (cat['priority'] ?? 'low');
+      }
       await ref.set({
         'uid': uid,
         'description': descriptionController.text.trim(),
         'imageUrl': url,
         'timestamp': DateTime.now().toUtc().toIso8601String(),
         'status': 'OPEN',
-        'categoryTitle': cat['title'],
+        'categoryTitle': catTitle,
         'priority': pr,
         'priorityWeight': _priorityWeight(pr),
       });
@@ -95,6 +111,7 @@ class _IncidentReportPageState extends State<IncidentReportPage> {
         _image = null;
         descriptionController.clear();
         _selectedCategory = null;
+        _otherTitleController.clear();
       });
     } finally {
       setState(() => _submitting = false);
@@ -209,17 +226,33 @@ class _IncidentReportPageState extends State<IncidentReportPage> {
                     DropdownButtonFormField<String>(
                       value: _selectedCategory,
                       isExpanded: true,
-                      items: _categories.map((m)=> DropdownMenuItem<String>(
-                        value: m['title']!,
-                        child: Text(
-                          m['title']!,
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
+                      items: [
+                        ..._categories.map((m)=> DropdownMenuItem<String>(
+                          value: m['title']!,
+                          child: Text(
+                            m['title']!,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        )),
+                        const DropdownMenuItem<String>(
+                          value: 'Others',
+                          child: Text('Others'),
                         ),
-                      )).toList(),
+                      ],
                       onChanged: (v){ setState(()=> _selectedCategory = v); },
                       decoration: const InputDecoration(labelText: 'Select Category', border: OutlineInputBorder()),
                     ),
+                    if (_selectedCategory == 'Others') ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _otherTitleController,
+                        decoration: const InputDecoration(
+                          labelText: 'Specify Incident Title',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     TextField(
                       controller: descriptionController,
