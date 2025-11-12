@@ -12,7 +12,9 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final nameController = TextEditingController();
+  final lastNameController = TextEditingController();
+  final firstNameController = TextEditingController();
+  final middleInitialController = TextEditingController();
   final contactController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
@@ -28,6 +30,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> register() async {
     setState(() => loading = true);
     try {
+      // Build display name: Last, First M
+      String last = lastNameController.text.trim();
+      String first = firstNameController.text.trim();
+      String mi = middleInitialController.text.trim();
+      String displayName = last.isEmpty && first.isEmpty
+          ? ''
+          : (last + (last.isNotEmpty ? ', ' : '') + first + (mi.isNotEmpty ? ' ' + mi[0].toUpperCase() + '.' : ''));
+
       // Validate PH contact number: must be 11 digits and start with 09
       final contact = contactController.text.trim();
       final contactRe = RegExp(r'^09\d{9}$');
@@ -47,7 +57,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         setState(() => loading = false);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Password must be 8+ chars with upper, lower, number, and special char.')),
+            const SnackBar(content: Text('Password must be 8+ characters with upper, lower, number, and special character.')),
           );
         }
         return;
@@ -77,7 +87,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       // Save user details in Realtime Database
       await FirebaseDatabase.instance.ref("users/$uid").set({
-        "displayName": nameController.text.trim(),
+        "displayName": displayName,
         "contactNumber": contactController.text.trim(),
         "email": emailController.text.trim(),
         "isPWD": false,
@@ -102,6 +112,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: SingleChildScrollView( // prevents overflow when keyboard opens
@@ -114,13 +125,43 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 20.0),
 
-              // Name input
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(
-                  labelText: "Full Name",
-                  border: OutlineInputBorder(),
-                ),
+              // Name inputs: Last, First, M.I.
+              Row(
+                children: [
+                  Expanded(
+                    flex: 4,
+                    child: TextField(
+                      controller: lastNameController,
+                      decoration: const InputDecoration(
+                        labelText: "Last Name",
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 4,
+                    child: TextField(
+                      controller: firstNameController,
+                      decoration: const InputDecoration(
+                        labelText: "First Name",
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: middleInitialController,
+                      inputFormatters: [LengthLimitingTextInputFormatter(1)],
+                      decoration: const InputDecoration(
+                        labelText: "M.I.",
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16.0),
 

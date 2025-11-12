@@ -22,7 +22,9 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
-  late TextEditingController _nameController;
+  late TextEditingController _lastNameController;
+  late TextEditingController _firstNameController;
+  late TextEditingController _middleInitialController;
   late TextEditingController _profileImageController;
   late TextEditingController _contactController;
   final TextEditingController _passwordController = TextEditingController();
@@ -37,7 +39,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.currentUserName);
+    _lastNameController = TextEditingController(text: '');
+    _firstNameController = TextEditingController(text: '');
+    _middleInitialController = TextEditingController(text: '');
     _profileImageController = TextEditingController(text: widget.currentProfileImageUrl);
     _contactController = TextEditingController(text: '');
     _loadCurrentFromDb();
@@ -45,7 +49,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _lastNameController.dispose();
+    _firstNameController.dispose();
+    _middleInitialController.dispose();
     _profileImageController.dispose();
     _contactController.dispose();
     _passwordController.dispose();
@@ -60,7 +66,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (snap.exists && snap.value is Map) {
       final data = Map<String, dynamic>.from(snap.value as Map);
       if (data['displayName'] is String && (data['displayName'] as String).isNotEmpty) {
-        _nameController.text = data['displayName'] as String;
+        final dn = (data['displayName'] as String).trim();
+        // Parse pattern: Last, First M.
+        final parts = dn.split(',');
+        if (parts.length >= 2) {
+          _lastNameController.text = parts[0].trim();
+          final rest = parts.sublist(1).join(',').trim();
+          final restParts = rest.split(' ');
+          if (restParts.isNotEmpty) _firstNameController.text = restParts[0].trim();
+          if (restParts.length >= 2) {
+            final mi = restParts[1].replaceAll('.', '').trim();
+            if (mi.isNotEmpty) _middleInitialController.text = mi[0].toUpperCase();
+          }
+        } else {
+          _firstNameController.text = dn;
+        }
       }
       if (data['profileImageUrl'] is String && (data['profileImageUrl'] as String).isNotEmpty) {
         _profileImageController.text = data['profileImageUrl'] as String;
@@ -96,7 +116,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Future<void> _saveProfile() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
-    final updatedName = _nameController.text.trim();
+    // Compose display name: Last, First M.
+    final last = _lastNameController.text.trim();
+    final first = _firstNameController.text.trim();
+    final miTxt = _middleInitialController.text.trim();
+    final updatedName = (last.isEmpty && first.isEmpty)
+        ? ''
+        : (last + (last.isNotEmpty ? ', ' : '') + first + (miTxt.isNotEmpty ? ' ' + miTxt[0].toUpperCase() + '.' : ''));
     String updatedImageUrl = _profileImageController.text.trim();
     final String contact = _contactController.text.trim();
 
@@ -136,7 +162,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         if (!re.hasMatch(newPassword)) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Password must be 8+ chars with upper, lower, number, and special char.')),
+              const SnackBar(content: Text('Password must be 8+ characters with upper, lower, number, and special character.')),
             );
           }
           setState(() => _saving = false);
@@ -183,6 +209,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Edit Profile'),
         backgroundColor: Colors.amber,
@@ -206,12 +233,42 @@ class _EditProfilePageState extends State<EditProfilePage> {
               onPressed: _pickNewAvatar,
               child: const Text('Change Photo'),
             ),
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: TextField(
+                    controller: _lastNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Last Name',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 4,
+                  child: TextField(
+                    controller: _firstNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'First Name',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _middleInitialController,
+                    inputFormatters: [LengthLimitingTextInputFormatter(1)],
+                    decoration: const InputDecoration(
+                      labelText: 'M.I.',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             TextField(

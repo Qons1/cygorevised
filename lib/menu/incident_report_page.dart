@@ -282,7 +282,6 @@ class _IncidentReportPageState extends State<IncidentReportPage> {
                             itemBuilder: (context, index){
                               final inc = _myIncidents[index];
                               final st = (inc.status??'');
-                              if (st.toUpperCase() == 'RESOLVED') return const SizedBox.shrink();
                               final title = (inc.categoryTitle ?? '').trim();
                               return ListTile(
                                 title: Text(
