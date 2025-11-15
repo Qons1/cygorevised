@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:cygo_ps/qr_code_screen.dart';
+import 'package:cygo_ps/utils/ban_utils.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -19,8 +20,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<bool> login() async {
     try {
+      final email = emailController.text.trim();
+      final banRecord = await findBanRecord(email: email);
+      if (banRecord != null) {
+        final reason = (banRecord['reason'] ?? 'This account has been banned.').toString();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(reason.length > 120 ? reason.substring(0, 120) : reason)),
+        );
+        return false;
+      }
       await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: emailController.text.trim(),
+        email: email,
         password: passwordController.text.trim(),
       );
       final u = FirebaseAuth.instance.currentUser;

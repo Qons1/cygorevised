@@ -261,6 +261,9 @@ class _QRCodeScreenState extends State<QRCodeScreen> {
         };
         await db.child('transactionHistory/' + uid! + '/' + txId).set(history);
         await db.child('users/' + uid! + '/activeTransaction').set(null);
+        await db.child('users/' + uid! + '/closingInfo').remove();
+        await db.child('users/' + uid! + '/closingWarnings').remove();
+        await db.child('users/' + uid! + '/violationNotice').remove();
       }
     } catch (_) {}
     if (mounted) {

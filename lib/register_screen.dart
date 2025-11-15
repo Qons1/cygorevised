@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:cygo_ps/utils/ban_utils.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -19,7 +20,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
+  final pwdNumberController = TextEditingController();
+  String _selectedUserType = 'regular';
   bool loading = false;
+  @override
+  void dispose() {
+    lastNameController.dispose();
+    firstNameController.dispose();
+    middleInitialController.dispose();
+    contactController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+    pwdNumberController.dispose();
+    super.dispose();
+  }
 
   String generateUniqueId() {
     final random = Random();
@@ -72,7 +87,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
         }
         return;
       }
+      final wantsPwd = _selectedUserType == 'pwd';
+      final pwdNumberText = pwdNumberController.text.trim();
+      if (wantsPwd && pwdNumberText.isEmpty) {
+        setState(() => loading = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please enter your PWD ID number.')),
+          );
+        }
+        return;
+      }
+
       // Create Firebase Auth user
+      final banRecord = await findBanRecord(
+        email: emailController.text.trim(),
+        contact: contact,
+      );
+      if (banRecord != null) {
+        setState(() => loading = false);
+        if (mounted) {
+          final reason = (banRecord['reason'] ?? 'This account has been banned.').toString();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(reason.length > 120 ? reason.substring(0, 120) : reason)),
+          );
+        }
+        return;
+      }
+
       UserCredential userCred = await FirebaseAuth.instance
           .createUserWithEmailAndPassword(
         email: emailController.text.trim(),
@@ -85,19 +127,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
       } catch(_) {}
       String qrCodeData = generateUniqueId();
 
+      final DatabaseReference rootRef = FirebaseDatabase.instance.ref();
+
       // Save user details in Realtime Database
-      await FirebaseDatabase.instance.ref("users/$uid").set({
+      await rootRef.child("users/$uid").set({
         "displayName": displayName,
         "contactNumber": contactController.text.trim(),
         "email": emailController.text.trim(),
         "isPWD": false,
-        "pwdStatus": "none",
+        "pwdStatus": wantsPwd ? "pending" : "none",
+        "pwdNumber": wantsPwd ? pwdNumberText : "",
+        "userType": _selectedUserType,
         "qrCodeData": qrCodeData,
         "activeTransaction": null
       });
 
+      if (wantsPwd) {
+        await rootRef.child("pwdRequests/$uid").set({
+          "status": "pending",
+          "pwdNumber": pwdNumberText,
+          "submittedAt": DateTime.now().toIso8601String(),
+          "source": "registration"
+        });
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Check your email to verify your account.')),
+        SnackBar(
+          content: Text(
+            wantsPwd
+                ? 'Check your email to verify your account. PWD status will be reviewed.'
+                : 'Check your email to verify your account.',
+          ),
+        ),
       );
       if (mounted) Navigator.pop(context);
     } on FirebaseAuthException catch (e) {
@@ -105,7 +166,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         SnackBar(content: Text(e.message ?? 'Error')),
       );
     } finally {
-      setState(() => loading = false);
+      if (mounted) {
+        setState(() => loading = false);
+      }
     }
   }
 
@@ -179,6 +242,56 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: 16.0),
+              DropdownButtonFormField<String>(
+                value: _selectedUserType,
+                decoration: const InputDecoration(
+                  labelText: "User Type",
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'regular',
+                    child: Text('Regular User'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'pwd',
+                    child: Text('PWD (requires verification)'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() {
+                    _selectedUserType = value;
+                    if (_selectedUserType != 'pwd') {
+                      pwdNumberController.clear();
+                    }
+                  });
+                },
+              ),
+              if (_selectedUserType == 'pwd') ...[
+                const SizedBox(height: 16.0),
+                TextField(
+                  controller: pwdNumberController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(12),
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: "PWD ID Number",
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    "Upload of supporting documents is still required after registration.",
+                    style: TextStyle(fontSize: 12, color: Colors.black54),
+                  ),
+                ),
+              ],
+              if (_selectedUserType != 'pwd') const SizedBox(height: 16.0) else const SizedBox(height: 12),
 
               // Email input
               TextField(

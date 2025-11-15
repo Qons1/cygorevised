@@ -26,6 +26,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   int carCount = 0;
   int motorCount = 0;
+  int pwdCount = 0;
   Stream<DatabaseEvent>? _sub;
   String _nowText = '';
 
@@ -37,13 +38,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       final data = event.snapshot.value;
       int newCar = 0;
       int newMotor = 0;
+      int newPwd = 0;
       if (data is Map) {
         data.forEach((floor, types) {
           if (types is Map) {
             final carList = types['Car'];
             final motorList = types['Motorcycle'];
+            final pwdList = types['PWD'];
             newCar += _countSlots(carList);
             newMotor += _countSlots(motorList);
+            newPwd += _countSlots(pwdList);
           }
         });
       } else if (data is List) {
@@ -51,13 +55,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           if (types is Map) {
             final carList = types['Car'];
             final motorList = types['Motorcycle'];
+            final pwdList = types['PWD'];
             newCar += _countSlots(carList);
             newMotor += _countSlots(motorList);
+            newPwd += _countSlots(pwdList);
           }
         }
       }
       // subtract occupied
-      int occCar = 0, occMotor = 0;
+      int occCar = 0, occMotor = 0, occPwd = 0;
       // read once for current value
       // use occupied path; if missing, treat as zero
       // we do a quick async read; UI updates next tick
@@ -68,8 +74,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             if (v is Map) {
               final st = (v['status'] ?? '').toString().toUpperCase();
               if (st == 'OCCUPIED') {
-                final type = (v['vehicleType'] ?? '').toString().toUpperCase();
-                if (type == 'MOTORCYCLE') occMotor++; else occCar++;
+              final type = (v['vehicleType'] ?? '').toString().toUpperCase();
+              if (type == 'MOTORCYCLE') {
+                occMotor++;
+              } else if (type == 'PWD') {
+                occPwd++;
+              } else {
+                occCar++;
+              }
               }
             }
           });
@@ -77,6 +89,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         setState((){
           carCount = (newCar - occCar).clamp(0, newCar);
           motorCount = (newMotor - occMotor).clamp(0, newMotor);
+          pwdCount = (newPwd - occPwd).clamp(0, newPwd);
         });
       });
     });
@@ -149,9 +162,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             Text(_nowText, style: const TextStyle(fontSize: 14)),
             const SizedBox(height: 10),
             Container(
-              width: 500,
+              width: 520,
               height: 150,
-              margin: const EdgeInsets.symmetric(horizontal: 40),
+              margin: const EdgeInsets.symmetric(horizontal: 28),
               decoration: BoxDecoration(
                 color: Colors.yellow[200],
                 borderRadius: BorderRadius.circular(20),
@@ -164,7 +177,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       children: [
                         const Text("Car", style: TextStyle(fontSize: 16)),
                         const SizedBox(height: 8),
-                        Text("$carCount", style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                        Text(
+                          "$carCount",
+                          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                        ),
                       ],
                     ),
                   ),
@@ -175,7 +191,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       children: [
                         const Text("Motorcycle", style: TextStyle(fontSize: 16)),
                         const SizedBox(height: 8),
-                        Text("$motorCount", style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                        Text(
+                          "$motorCount",
+                          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(width: 1, color: Colors.white),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text("PWD", style: TextStyle(fontSize: 16)),
+                        const SizedBox(height: 8),
+                        Text(
+                          "$pwdCount",
+                          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                        ),
                       ],
                     ),
                   ),
