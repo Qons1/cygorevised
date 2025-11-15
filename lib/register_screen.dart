@@ -13,6 +13,24 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+  static const String _termsAndConditions = '''
+CYGO Smart Parking Terms & Conditions (v2025-11-15)
+
+By creating an account you agree to the following:
+
+• Parking hours: Mall parking operates 10:00–21:00 (Asia/Manila). Each session must end by 21:00 on the same day. CYGO stores a closing deadline per visit and schedules reminders 60, 30, 15, and 5 minutes before closing.
+• Notifications: You consent to receive in-app alerts for closing reminders, payment status, incident follow-ups, and manual violation notices. Violation pop-ups repeat every three minutes until an admin clears them; closing reminders stop once you exit.
+• Conduct & violations: You will follow mall policies, slot assignments, QR validation, and PWD rules. Admins may log violations with custom notes; repeated or severe violations may lead to restrictions or bans.
+• Bans: CYGO records banned profiles by email and contact number. A ban blocks future registrations and may be shared with mall security for enforcement.
+• Fees & payments: Rates, discounts, and payment rules follow the configuration published in CYGO. You are responsible for any outstanding fees before exit; mock payments and GCash receipts are saved with your transactions.
+• Data usage: CYGO stores profile data, contact details, QR codes, active sessions, transaction history, plate images, violation notes, audit entries, and incident reports in Firebase, Cloudinary, and related services for operations, security, and analytics.
+• PWD verification: Choosing the PWD option creates a verification request and requires valid supporting documents. False submissions can be rejected and reported.
+• Incidents & surveillance: Entry snapshots, incident tickets, and monitoring images may capture your vehicle. These records support investigations and compliance with mall protocols.
+• Account responsibility: You are responsible for activity performed while signed in. Report compromised devices or accounts immediately so they can be disabled or banned if needed.
+• Changes: CYGO may update policies, notification schedules, or rates. Continued use after updates means you accept the revised terms.
+
+If you do not agree, cancel registration.
+''';
   final lastNameController = TextEditingController();
   final firstNameController = TextEditingController();
   final middleInitialController = TextEditingController();
@@ -21,7 +39,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
   final pwdNumberController = TextEditingController();
+  final ScrollController _termsController = ScrollController();
   String _selectedUserType = 'regular';
+  bool acceptedTerms = false;
   bool loading = false;
   @override
   void dispose() {
@@ -33,6 +53,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     passwordController.dispose();
     confirmPasswordController.dispose();
     pwdNumberController.dispose();
+    _termsController.dispose();
     super.dispose();
   }
 
@@ -43,6 +64,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> register() async {
+    if (!acceptedTerms) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please review and accept the Terms & Conditions to continue.'),
+          ),
+        );
+      }
+      return;
+    }
     setState(() => loading = true);
     try {
       // Build display name: Last, First M
@@ -321,7 +352,53 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 obscureText: true,
               ),
-              const SizedBox(height: 30.0),
+              const SizedBox(height: 20.0),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  "Terms & Conditions",
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8F8F8),
+                  border: Border.all(color: Colors.black26),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: SizedBox(
+                  height: 170,
+                  child: Scrollbar(
+                    controller: _termsController,
+                    thumbVisibility: true,
+                    child: SingleChildScrollView(
+                      controller: _termsController,
+                      child: const Text(
+                        _termsAndConditions,
+                        style: TextStyle(height: 1.35, fontSize: 12.5),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: acceptedTerms,
+                onChanged: (value) {
+                  setState(() {
+                    acceptedTerms = value ?? false;
+                  });
+                },
+                title: const Text(
+                  "I have read and agree to the CYGO Terms & Conditions.",
+                  style: TextStyle(fontSize: 13),
+                ),
+              ),
+              const SizedBox(height: 12),
 
               // Register button
               SizedBox(
