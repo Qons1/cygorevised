@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -27,14 +29,39 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   int carCount = 0;
   int motorCount = 0;
   int pwdCount = 0;
-  Stream<DatabaseEvent>? _sub;
+  StreamSubscription<DatabaseEvent>? _layoutSub;
   String _nowText = '';
+
+  static const String _instructionsContent = '''
+Step 1 — Swipe to Start
+Begin your parking transaction by swiping on the main screen.
+
+Step 2 — Select Vehicle Type
+Choose whether you are parking a Car 🚗 or Motorcycle 🏍️.
+
+Step 3 — Scan QR for Entry
+Present and scan your personal QR code at the entrance to access the parking area.
+
+Step 4 — Proceed to Assigned Slot
+Follow the instructions on the app to locate your designated parking space.
+
+Step 5 — Need Help? Report Issues or Incidents
+Send reports for accidents, blocked slots, or assistance through the Report page so mall security and admins are alerted.
+
+Step 6 — Pay & Exit Safely
+Once your parking fee is paid through GCash, scan your QR code at the exit to finish your transaction.
+
+Reminders
+- Keep notifications enabled so you receive closing countdowns (60/30/15/5 minutes), manual violation notices, and audit actions from admins.
+- Make sure your plate is readable when entering; entry snapshots are stored for security and disputes.
+- Bans are enforced by email and contact number—violations or unpaid sessions may lead to a blocked account.
+- Once you exit, wait for the app to confirm that your slot is cleared before attempting another entry.
+''';
 
   @override
   void initState() {
     super.initState();
-    _sub = _layoutRef.onValue;
-    _sub!.listen((event) {
+    _layoutSub = _layoutRef.onValue.listen((event) {
       final data = event.snapshot.value;
       int newCar = 0;
       int newMotor = 0;
@@ -86,6 +113,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             }
           });
         }
+        if (!mounted) return;
         setState((){
           carCount = (newCar - occCar).clamp(0, newCar);
           motorCount = (newMotor - occMotor).clamp(0, newMotor);
@@ -97,6 +125,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     // live clock
     _nowText = _formatNow();
     _tickClock();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _presentInstructions());
   }
 
   int _countSlots(dynamic list) {
@@ -122,7 +151,42 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   void dispose() {
+    _layoutSub?.cancel();
     super.dispose();
+  }
+
+  Future<void> _presentInstructions() async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        final double availableWidth = MediaQuery.of(ctx).size.width * 0.9;
+        final double dialogWidth = availableWidth > 420 ? 420 : availableWidth;
+        return AlertDialog(
+          title: const Text('How CYGO Parking Works'),
+          content: SizedBox(
+            width: dialogWidth,
+            height: 360,
+            child: Scrollbar(
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                child: Text(
+                  _instructionsContent,
+                  style: const TextStyle(height: 1.4, fontSize: 13),
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Got it'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
